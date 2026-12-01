@@ -14,7 +14,10 @@ const LABELS = { serving: "Now Serving", completed: "Completed", cancelled: "Can
 function describe(t, office) {
   const servingN = office?.servingN || 0;
   const waiting = t.status === "waiting";
-  const ahead = waiting ? Math.max(0, t.n - servingN - 1) : 0; // approximate, see notes
+  // Exact when the admin app has published the waiting list; otherwise the old estimate
+  const ahead = !waiting ? 0
+    : Array.isArray(office?.waitingNs) ? office.waitingNs.filter((n) => n < t.n).length
+    : Math.max(0, t.n - servingN - 1);
   const label = waiting ? (ahead <= ALMOST_AT ? "Almost Your Turn" : "Waiting") : LABELS[t.status] || t.status;
   return { ...t, ahead, label, isFinal: FINAL.includes(t.status), nowServing: office?.servingNumber || null };
 }

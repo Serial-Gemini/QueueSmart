@@ -30,7 +30,18 @@ service cloud.firestore {
           && request.resource.data.officeId ==
              get(/databases/$(database)/documents/adminEmails/$(request.auth.token.email)).data.officeId )
       );
-      allow update, delete: if false; // nobody can change their own role
+      // Users may edit only their own display name and profile photo.
+      // role, email, studentNumber and officeId can never be changed from the app.
+      // Only students may change their name (admin names come from the adminEmails allowlist).
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'photoURL'])
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 80
+        && (request.resource.data.fullName == resource.data.fullName || resource.data.role == 'student')
+        && (!('photoURL' in request.resource.data)
+            || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() < 150000));
+      allow delete: if false;
     }
 
     match /studentNumbers/{num} {

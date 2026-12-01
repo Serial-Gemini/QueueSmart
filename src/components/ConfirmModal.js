@@ -1,7 +1,7 @@
 import { Modal, View, Text, Pressable, StyleSheet } from "react-native";
 import { colors, radius, spacing } from "../theme";
 
-export default function ConfirmModal({ visible, title, message, confirmLabel = "Confirm", onConfirm, onCancel }) {
+export default function ConfirmModal({ visible, title, message, confirmLabel = "Confirm", cancelLabel = "Keep", onConfirm, onCancel }) {
   return (
     <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel}>
       <View style={styles.backdrop}>
@@ -10,7 +10,7 @@ export default function ConfirmModal({ visible, title, message, confirmLabel = "
           <Text style={styles.message}>{message}</Text>
           <View style={styles.row}>
             <Pressable style={[styles.btn, styles.cancel]} onPress={onCancel}>
-              <Text style={styles.cancelText}>Keep</Text>
+              <Text style={styles.cancelText}>{cancelLabel}</Text>
             </Pressable>
             <Pressable style={[styles.btn, styles.confirm]} onPress={onConfirm}>
               <Text style={styles.confirmText}>{confirmLabel}</Text>

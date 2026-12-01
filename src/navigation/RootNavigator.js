@@ -13,16 +13,20 @@ import HomeScreen from "../screens/HomeScreen";
 import OfficeDetailsScreen from "../screens/OfficeDetailsScreen";
 import ScanScreen from "../screens/ScanScreen";
 import AccountScreen from "../screens/AccountScreen";
+import MyTicketsScreen from "../screens/MyTicketsScreen";
 import AdminQueueScreen from "../screens/AdminQueueScreen";
 import AdminQrScreen from "../screens/AdminQrScreen";
 import TicketScreen from "../screens/TicketScreen";
-import { TicketProvider } from "../context/TicketContext";
+import { TicketProvider, useTicket } from "../context/TicketContext";
+import useAutoRotateQr from "../hooks/useAutoRotateQr";
+import useSyncQueueStats from "../hooks/useSyncQueueStats";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 const studentIcons = {
   Offices: ["business", "business-outline"],
+  Tickets: ["ticket", "ticket-outline"],
   Account: ["person", "person-outline"],
 };
 const adminIcons = {
@@ -42,9 +46,16 @@ const tabOptions = (icons) => ({ route }) => ({
 });
 
 function StudentTabs() {
+  const { items = [] } = useTicket() || {}; // null in preview mode
+  const activeCount = items.filter((i) => !i.isFinal).length;
   return (
     <Tab.Navigator screenOptions={tabOptions(studentIcons)}>
       <Tab.Screen name="Offices" component={HomeScreen} />
+      <Tab.Screen
+        name="Tickets"
+        component={MyTicketsScreen}
+        options={{ tabBarLabel: "My Tickets", tabBarBadge: activeCount || undefined, tabBarBadgeStyle: { backgroundColor: colors.gold, color: colors.primaryDark } }}
+      />
       <Tab.Screen name="Account" component={AccountScreen} />
     </Tab.Navigator>
   );
@@ -62,6 +73,9 @@ function StudentStack() {
 }
 
 function AdminTabs() {
+  const { profile } = useAuth();
+  useAutoRotateQr(profile?.officeId); // refresh the office QR after every student joins
+  useSyncQueueStats(profile?.officeId); // keep Now Serving / Waiting accurate for students
   return (
     <Tab.Navigator screenOptions={tabOptions(adminIcons)}>
       <Tab.Screen name="Queue" component={AdminQueueScreen} />
@@ -94,7 +108,6 @@ export default function RootNavigator() {
     );
   }
 
-  // Role-based access: each role only ever gets its own navigator
   if (role === "student") return <TicketProvider><StudentStack /></TicketProvider>;
   if (role === "admin") return <AdminTabs />;
   return <AuthStack />;

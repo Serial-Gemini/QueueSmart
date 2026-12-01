@@ -12,13 +12,13 @@ export default function HomeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const { offices, loading, source, error } = useOffices();
-  const firstName = profile?.fullName?.split(" ")[0];
+  const fullName = profile?.fullName?.trim(); // same value the Account page shows
   const { items = [] } = useTicket() || {};
 
   return (
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <Text style={styles.hello}>{firstName ? `Hello, ${firstName}` : "Welcome"}</Text>
+        <Text style={styles.hello} numberOfLines={1}>{fullName ? `Hello, ${fullName}` : "Welcome"}</Text>
         <Text style={styles.title}>Campus Offices</Text>
         <Text style={styles.subtitle}>Pick an office, or scan its QR code to get a queue number.</Text>
         <PrimaryButton title="Scan QR Code" icon="qr-code-outline" variant="gold" onPress={() => navigation.navigate("Scan")} />

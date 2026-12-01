@@ -5,7 +5,7 @@ import {
   sendEmailVerification, sendPasswordResetEmail, signOut,
   GoogleAuthProvider, signInWithPopup,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, writeBatch, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, writeBatch, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
 const AuthContext = createContext(null);
@@ -82,14 +82,12 @@ export function AuthProvider({ children }) {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       try {
-        // One atomic batch. The studentNumbers doc is a uniqueness lock: rules only allow
-        // *creating* it, so if the number is taken the whole batch is rejected.
         const batch = writeBatch(db);
         batch.set(doc(db, "studentNumbers", studentNumber), { uid: cred.user.uid });
         batch.set(doc(db, "users", cred.user.uid), { role: "student", fullName, studentNumber, email });
         await batch.commit();
       } catch (e) {
-        await cred.user.delete(); // roll back the auth account
+        await cred.user.delete(); 
         if (e.code === "permission-denied") {
           console.warn("Profile write denied:", e.message);
           throw new Error("That student number is already registered.");
@@ -97,7 +95,7 @@ export function AuthProvider({ children }) {
         throw e;
       }
       await sendEmailVerification(cred.user);
-      await signOut(auth); // must verify before first login
+      await signOut(auth); 
     } finally {
       setBusy(false);
     }
@@ -184,9 +182,23 @@ export function AuthProvider({ children }) {
   const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim().toLowerCase());
   const logout = () => (auth ? signOut(auth) : Promise.resolve());
 
+  const updateMyProfile = async (changes) => {
+    if (!user) throw new Error("You're not signed in.");
+    const data = {};
+    if (changes.fullName !== undefined) {
+      const name = changes.fullName.trim().replace(/\s+/g, " ");
+      if (name.length < 2) throw new Error("Please enter your full name.");
+      if (name.length > 80) throw new Error("That name is too long (80 characters max).");
+      data.fullName = name;
+    }
+    if (changes.photoURL !== undefined) data.photoURL = changes.photoURL;
+    if (!Object.keys(data).length) return;
+    await updateDoc(doc(db, "users", user.uid), data);
+  };
+
   return (
     <AuthContext.Provider
-      value={{ user, profile, role, loading, registerStudent, login, loginWithGoogle, resetPassword, logout }}
+      value={{ user, profile, role, loading, registerStudent, login, loginWithGoogle, resetPassword, logout, updateMyProfile }}
     >
       {children}
     </AuthContext.Provider>

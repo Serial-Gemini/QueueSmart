@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
@@ -8,7 +8,6 @@ import ConfirmModal from "../components/ConfirmModal";
 import useAdminQueue from "../hooks/useAdminQueue";
 import { useAuth } from "../context/AuthContext";
 import { buildQr, setQrActive, regenerateQr } from "../services/queueService";
-import { canExportQr, makeQrPng, downloadPng, printPng } from "../utils/qrExport";
 import { colors, radius, spacing } from "../theme";
 
 export default function AdminQrScreen() {
@@ -17,17 +16,9 @@ export default function AdminQrScreen() {
   const { office, loading, error } = useAdminQueue(profile?.officeId);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [png, setPng] = useState(null);
   const [confirmRegen, setConfirmRegen] = useState(false);
 
   const value = office?.qrToken ? buildQr(office.id, office.qrToken) : null;
-
-  useEffect(() => {
-    let alive = true;
-    setPng(null);
-    if (value && canExportQr) makeQrPng(value).then((u) => alive && setPng(u)).catch(() => {});
-    return () => { alive = false; };
-  }, [value]);
 
   const run = async (fn) => {
     setMsg("");
@@ -65,7 +56,9 @@ export default function AdminQrScreen() {
               {office.qrActive ? "ACTIVE" : "INACTIVE"}
             </Text>
             <Text style={styles.caption}>Students scan this to get a queue number. It never contains a number itself.</Text>
-            {value ? <Text selectable style={styles.caption}>{value}</Text> : null}
+            <Text style={styles.caption}>
+              This code refreshes automatically each time a student joins, so a photo of it can't be reused. Keep it on screen at the counter.
+            </Text>
           </View>
 
           <PrimaryButton title={office.qrActive ? "Deactivate QR" : "Activate QR"} icon={office.qrActive ? "close-circle-outline" : "checkmark-circle-outline"}
@@ -73,24 +66,14 @@ export default function AdminQrScreen() {
             onPress={() => run(() => setQrActive(office.id, !office.qrActive))} />
           <PrimaryButton title="Regenerate QR" icon="refresh" variant="outline" disabled={busy} style={{ marginTop: spacing.sm }}
             onPress={() => setConfirmRegen(true)} />
-
-          {canExportQr ? (
-            <>
-              <PrimaryButton title="Download PNG" icon="download-outline" variant="gold" disabled={!png || !office.qrActive} style={{ marginTop: spacing.sm }}
-                onPress={() => downloadPng(png, `${office.id}-queue-qr.png`)} />
-              <PrimaryButton title="Print" icon="print-outline" variant="gold" disabled={!png || !office.qrActive} style={{ marginTop: spacing.sm }}
-                onPress={() => { try { printPng(png, office.name, "Scan to get your queue number"); } catch (e) { setMsg(e.message); } }} />
-            </>
-          ) : (
-            <Text style={styles.hint}>Download and print are available when you open the admin side in a web browser.</Text>
-          )}
+          <Text style={styles.hint}>Auto-refresh runs while the admin app is open.</Text>
         </ScrollView>
       )}
 
       <ConfirmModal
         visible={confirmRegen}
         title="Regenerate QR code?"
-        message="A new code is created and the old one stops working immediately. Reprint it if the old one is posted at the office."
+        message="A new code is created and the old one stops working immediately."
         confirmLabel="Regenerate"
         onCancel={() => setConfirmRegen(false)}
         onConfirm={() => { setConfirmRegen(false); run(() => regenerateQr(office.id)); }}
