@@ -5,6 +5,7 @@ import QRCode from "react-native-qrcode-svg";
 import PrimaryButton from "../components/PrimaryButton";
 import Notice from "../components/Notice";
 import ConfirmModal from "../components/ConfirmModal";
+import OfficePicker from "../components/OfficePicker";
 import useAdminQueue from "../hooks/useAdminQueue";
 import { useAuth } from "../context/AuthContext";
 import { buildQr, setQrActive, regenerateQr } from "../services/queueService";
@@ -12,8 +13,8 @@ import { colors, radius, spacing } from "../theme";
 
 export default function AdminQrScreen() {
   const insets = useSafeAreaInsets();
-  const { profile } = useAuth();
-  const { office, loading, error } = useAdminQueue(profile?.officeId);
+  const { profile, activeOfficeId } = useAuth();
+  const { office, loading, error } = useAdminQueue(activeOfficeId);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [confirmRegen, setConfirmRegen] = useState(false);
@@ -32,6 +33,7 @@ export default function AdminQrScreen() {
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <Text style={styles.hello}>QR Code</Text>
         <Text style={styles.title}>{office?.name || "Queue QR"}</Text>
+        <OfficePicker />
       </View>
 
       {loading ? (

@@ -7,7 +7,9 @@ service cloud.firestore {
     function isAdminOf(officeId) {
       return signedIn()
         && exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email))
-        && me().role == 'admin' && me().officeId == officeId;
+        && me().role == 'admin'
+        && ( me().officeId == officeId
+             || officeId in get(/databases/$(database)/documents/adminEmails/$(request.auth.token.email)).data.get('officeIds', []) );
     }
 
     // Allowlist of testing admins. Managed in the console only.
@@ -66,7 +68,7 @@ service cloud.firestore {
       }
     }
 
-        match /activeTickets/{id} {
+    match /activeTickets/{id} {
       allow get: if signedIn() && (resource == null
         || resource.data.uid == request.auth.uid
         || isAdminOf(resource.data.officeId));
@@ -75,7 +77,6 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource == null
         || resource.data.uid == request.auth.uid
         || isAdminOf(resource.data.officeId));
-    
     }
   }
 }

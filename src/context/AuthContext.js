@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut,
@@ -36,7 +36,9 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false); // true while login/register is mid-flight
+  const [busy, setBusy] = useState(false);
+  const [extraOffices, setExtraOffices] = useState([]); // from adminEmails.officeIds
+  const [activeOffice, setActiveOffice] = useState(null); // office the admin is viewing
 
   useEffect(() => {
     if (!auth) { setLoading(false); return; } // preview mode
@@ -44,15 +46,18 @@ export function AuthProvider({ children }) {
     const unsubAuth = onAuthStateChanged(auth, (u) => {
       unsubProfile();
       setUser(u);
-      if (!u) { setProfile(null); setLoading(false); return; }
+      if (!u) { setProfile(null); setExtraOffices([]); setActiveOffice(null); setLoading(false); return; }
       unsubProfile = onSnapshot(
         doc(db, "users", u.uid),
         (snap) => {
           const data = snap.exists() ? snap.data() : null;
           if (data?.role === "admin") {
-            // Revocation check: an admin must still be on the allowlist
             getDoc(doc(db, "adminEmails", (u.email || "").toLowerCase()))
-              .then((a) => { if (!a.exists()) signOut(auth); })
+              .then((a) => {
+                if (!a.exists()) { signOut(auth); return; }
+                const list = a.data().officeIds;
+                setExtraOffices(Array.isArray(list) ? list.filter((x) => typeof x === "string") : []);
+              })
               .catch(() => {});
           }
           setProfile(data);
@@ -87,7 +92,7 @@ export function AuthProvider({ children }) {
         batch.set(doc(db, "users", cred.user.uid), { role: "student", fullName, studentNumber, email });
         await batch.commit();
       } catch (e) {
-        await cred.user.delete(); 
+        await cred.user.delete();
         if (e.code === "permission-denied") {
           console.warn("Profile write denied:", e.message);
           throw new Error("That student number is already registered.");
@@ -95,7 +100,7 @@ export function AuthProvider({ children }) {
         throw e;
       }
       await sendEmailVerification(cred.user);
-      await signOut(auth); 
+      await signOut(auth);
     } finally {
       setBusy(false);
     }
@@ -196,9 +201,20 @@ export function AuthProvider({ children }) {
     await updateDoc(doc(db, "users", user.uid), data);
   };
 
+  const adminOffices = useMemo(
+    () => (profile?.role === "admin"
+      ? [...new Set([profile.officeId, ...extraOffices].filter(Boolean))]
+      : []),
+    [profile, extraOffices]
+  );
+  const activeOfficeId = adminOffices.includes(activeOffice) ? activeOffice : adminOffices[0] || null;
+
   return (
     <AuthContext.Provider
-      value={{ user, profile, role, loading, registerStudent, login, loginWithGoogle, resetPassword, logout, updateMyProfile }}
+      value={{
+        user, profile, role, loading, registerStudent, login, loginWithGoogle, resetPassword, logout, updateMyProfile,
+        adminOffices, activeOfficeId, setActiveOffice,
+      }}
     >
       {children}
     </AuthContext.Provider>

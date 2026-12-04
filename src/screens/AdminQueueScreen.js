@@ -5,6 +5,7 @@ import StatusBadge from "../components/StatusBadge";
 import PrimaryButton from "../components/PrimaryButton";
 import Notice from "../components/Notice";
 import ConfirmModal from "../components/ConfirmModal";
+import OfficePicker from "../components/OfficePicker";
 import useAdminQueue from "../hooks/useAdminQueue";
 import { useAuth } from "../context/AuthContext";
 import { callNext, closeTicket, setPaused, setOfficeStatus, resetQueue } from "../services/queueService";
@@ -16,8 +17,8 @@ const timeOf = (t) =>
 
 export default function AdminQueueScreen() {
   const insets = useSafeAreaInsets();
-  const { profile } = useAuth();
-  const { office, tickets, waiting, serving, stats, session, loading, error } = useAdminQueue(profile?.officeId);
+  const { profile, activeOfficeId } = useAuth();
+  const { office, tickets, waiting, serving, stats, session, loading, error } = useAdminQueue(activeOfficeId);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [confirm, setConfirm] = useState(null);
@@ -41,6 +42,7 @@ export default function AdminQueueScreen() {
           <Text style={styles.meta} numberOfLines={1}>{office.location}</Text>
         </View>
       ) : null}
+      <OfficePicker />
     </View>
   );
 
@@ -52,7 +54,7 @@ export default function AdminQueueScreen() {
       <View style={styles.container}>
         {header}
         <View style={styles.content}>
-          <Notice>{error || `No office found with ID "${profile?.officeId}". Check the officeId of this admin in Firestore.`}</Notice>
+          <Notice>{error || `No office found with ID "${activeOfficeId}". Check the officeId of this admin in Firestore.`}</Notice>
         </View>
       </View>
     );
