@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "157857958458",
+    "project_id": "queuesmart-b2f88",
+    "storage_bucket": "queuesmart-b2f88.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:157857958458:android:310e74ff203b5188ba0303",
+        "android_client_info": {
+          "package_name": "com.queuesmart.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "157857958458-b1tm9gslccc0ap5q4otvsl3qjg2pmf9s.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB0bY-cT71er5wVybkzJkwHVsddXKiBIfA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "157857958458-b1tm9gslccc0ap5q4otvsl3qjg2pmf9s.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
