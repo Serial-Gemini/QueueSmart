@@ -64,8 +64,8 @@ export default function ScanScreen({ route, navigation }) {
       await setupNotifications();
       const pushToken = await getPushToken();
       const { ticketId, number } = await joinQueue({
-      officeId: found.office.id, token: found.token, uid: user.uid, profile, pushToken,
-});
+        officeId: found.office.id, token: found.token, uid: user.uid, profile,
+      });
       track && track({ officeId: found.office.id, ticketId });
       notify("Queue number secured", `Your number is ${number} at ${found.office.name}.`);
       navigation.replace("Ticket", { officeId: found.office.id, ticketId });
