@@ -13,3 +13,6 @@ export async function notify(title, body) {
     }
   } catch {}
 }
+
+export async function getPushToken() { return null; }
+export async function sendPush() {}

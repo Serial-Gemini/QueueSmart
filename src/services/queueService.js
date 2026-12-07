@@ -3,6 +3,7 @@ import {
 } from "firebase/firestore";
 import * as Crypto from "expo-crypto";
 import { db } from "../firebase";
+import { sendPush } from "../utils/notify";
 
 export const formatNumber = (prefix, n) => `${prefix}-${String(n).padStart(3, "0")}`;
 
@@ -26,7 +27,7 @@ const ticketRef = (officeId, id) => doc(db, "offices", officeId, "tickets", id);
 const lockRef = (officeId, uid) => doc(db, "activeTickets", `${officeId}_${uid}`);
 
 /* ---------- STUDENT (used by Phase 3) ---------- */
-export async function joinQueue({ officeId, token, uid, profile }) {
+export async function joinQueue({ officeId, token, uid, profile, pushToken }) {
   const newTicket = doc(collection(db, "offices", officeId, "tickets"));
   return runTransaction(db, async (tx) => {
     const officeSnap = await tx.get(officeRef(officeId));
@@ -44,6 +45,7 @@ export async function joinQueue({ officeId, token, uid, profile }) {
       uid, officeId, officeName: office.name, number, n, session: office.session || 0,
       studentName: profile.fullName, studentNumber: profile.studentNumber,
       status: "waiting", createdAt: serverTimestamp(),
+      ...(pushToken ? { pushToken } : {}),
     });
     tx.set(lockRef(officeId, uid), { uid, officeId, ticketId: newTicket.id });
     return { ticketId: newTicket.id, number };
@@ -58,24 +60,38 @@ export async function cancelOwnTicket({ officeId, ticketId, uid }) {
 }
 
 /* ---------- ADMIN ---------- */
-export function callNext(officeId, ticket) {
-  return runTransaction(db, async (tx) => {
+export async function callNext(officeId, ticket) {
+  await runTransaction(db, async (tx) => {
     const snap = await tx.get(ticketRef(officeId, ticket.id));
     if (!snap.exists() || snap.data().status !== "waiting") throw new Error("That student is no longer waiting.");
     tx.update(snap.ref, { status: "serving", calledAt: serverTimestamp() });
     tx.update(officeRef(officeId), { servingN: ticket.n, servingNumber: ticket.number });
   });
+  // Push to the student's phone (works even if their app is closed)
+  sendPush(
+    ticket.pushToken,
+    "It's your turn!",
+    `${ticket.number} is now being served at ${ticket.officeName}. Please proceed to the counter.`
+  );
 }
 
+const PUSH_TEXT = {
+  completed: (t) => ["Transaction completed", `Your ${t.officeName} transaction (${t.number}) is done.`],
+  cancelled: (t) => ["Queue cancelled", `Your queue number ${t.number} at ${t.officeName} was cancelled.`],
+  skipped: (t) => ["You were skipped", `${t.number} at ${t.officeName} was skipped. You can scan again for a new number.`],
+};
+
 // action: "completed" | "cancelled" | "skipped". All of them release the student's lock.
-export function closeTicket({ officeId, ticket, action }) {
-  return runTransaction(db, async (tx) => {
+export async function closeTicket({ officeId, ticket, action }) {
+  await runTransaction(db, async (tx) => {
     const snap = await tx.get(ticketRef(officeId, ticket.id));
     const st = snap.exists() ? snap.data().status : null;
     if (st !== "waiting" && st !== "serving") throw new Error("This entry was already closed.");
     tx.update(snap.ref, { status: action, endedAt: serverTimestamp() });
     tx.delete(lockRef(officeId, ticket.uid));
   });
+  const msg = PUSH_TEXT[action]?.(ticket);
+  if (msg) sendPush(ticket.pushToken, msg[0], msg[1]);
 }
 
 export const setPaused = (officeId, paused) => updateDoc(officeRef(officeId), { paused });

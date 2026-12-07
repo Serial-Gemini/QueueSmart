@@ -11,7 +11,7 @@ import PrimaryButton from "../components/PrimaryButton";
 import Notice from "../components/Notice";
 import StatusBadge from "../components/StatusBadge";
 import { parseQr, joinQueue } from "../services/queueService";
-import { notify, setupNotifications } from "../utils/notify";
+import { notify, setupNotifications, getPushToken } from "../utils/notify";
 import { effectiveStatus, acceptingQueue, queueSummary } from "../utils/office";
 import { colors, radius, spacing } from "../theme";
 
@@ -62,9 +62,10 @@ export default function ScanScreen({ route, navigation }) {
     setError("");
     try {
       await setupNotifications();
+      const pushToken = await getPushToken();
       const { ticketId, number } = await joinQueue({
-        officeId: found.office.id, token: found.token, uid: user.uid, profile,
-      });
+    officeId: found.office.id, token: found.token, uid: user.uid, profile, pushToken,
+});
       track && track({ officeId: found.office.id, ticketId });
       notify("Queue number secured", `Your number is ${number} at ${found.office.name}.`);
       navigation.replace("Ticket", { officeId: found.office.id, ticketId });

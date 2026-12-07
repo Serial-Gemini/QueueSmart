@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut,
-  GoogleAuthProvider, signInWithPopup,
+  GoogleAuthProvider, signInWithPopup, signInWithCredential
 } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc, writeBatch, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase";
@@ -130,17 +130,29 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Admin sign-in for testing: Google account + allowlist check (adminEmails/{email})
+  const nativeGoogleCredential = async () => {
+  // required lazily so the web build never loads the native module
+  const { GoogleSignin, isSuccessResponse } = require("@react-native-google-signin/google-signin");
+  GoogleSignin.configure({ webClientId: "PASTE_WEB_CLIENT_ID.apps.googleusercontent.com" });
+  await GoogleSignin.hasPlayServices();
+  await GoogleSignin.signOut().catch(() => {}); // forces the account chooser
+  const res = await GoogleSignin.signIn();
+  if (!isSuccessResponse(res)) throw new Error("Sign-in was cancelled.");
+  return GoogleAuthProvider.credential(res.data.idToken);
+};
+
   const loginWithGoogle = async () => {
-    if (Platform.OS !== "web") {
-      throw new Error("Google sign-in currently works in the web version only. Open QueueSmart in your browser (localhost:8081) to test the admin side.");
-    }
-    setBusy(true);
-    try {
+  setBusy(true);
+  try {
+    let cred;
+    if (Platform.OS === "web") {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
-      const cred = await signInWithPopup(auth, provider);
-      const email = (cred.user.email || "").toLowerCase();
+      cred = await signInWithPopup(auth, provider);
+    } else {
+      cred = await signInWithCredential(auth, await nativeGoogleCredential());
+    }
+    const email = (cred.user.email || "").toLowerCase();
 
       let entry;
       try {
